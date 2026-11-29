@@ -13,7 +13,7 @@ secrets/
 *.sql.gz
 *.dump
 backups/
-cache/
+/cache/
 txData/
 txdata/
 __pycache__/
