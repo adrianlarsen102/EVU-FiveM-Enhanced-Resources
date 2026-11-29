@@ -1,0 +1,131 @@
+name: Bug report
+description: Report a defect in EVU FiveM Enhanced Resources.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for reproducible defects found during development or acceptance testing.
+        Search existing issues first. This repository is public: remove credentials, licence keys,
+        connection strings, tokens, IP addresses, player identifiers and other personal data.
+        Do not report exploitable security vulnerabilities publicly. Contact the maintainer privately.
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Before you submit
+      options:
+        - label: I checked existing issues for duplicates.
+          required: true
+        - label: I removed secrets and personal data from this report and its attachments.
+          required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      description: Select the highest applicable impact.
+      options:
+        - Critical - server unavailable, data loss or corruption
+        - High - essential gameplay function blocked
+        - Medium - function impaired, workaround available
+        - Low - visual or minor usability defect
+        - Unknown - requires investigation
+    validations:
+      required: true
+  - type: input
+    id: component
+    attributes:
+      label: Affected resource or component
+      placeholder: "Example: esx_hud, esx_garage, oxmysql, AMP"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Bug description
+      description: Describe the problem and its impact.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Connect to the test server.
+        2. Perform the affected action.
+        3. Observe the result.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+      description: What should occur?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+      description: What occurs instead?
+    validations:
+      required: true
+  - type: dropdown
+    id: reproducibility
+    attributes:
+      label: Reproducibility
+      options:
+        - Every time
+        - Intermittent
+        - Occurred once
+        - Not yet confirmed
+    validations:
+      required: true
+  - type: dropdown
+    id: edition
+    attributes:
+      label: GTA V edition
+      options:
+        - Enhanced
+        - Legacy
+        - Both
+        - Unknown or not applicable
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Test environment
+      description: Include known versions only. Do not include server addresses or credentials.
+      placeholder: |
+        EVU commit or release:
+        FXServer artifact/build:
+        FiveM client build:
+        ESX version:
+        AMP version:
+        Server OS:
+        Database version:
+        Client OS:
+        Resource version:
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sanitized logs
+      description: Include relevant AMP server or FiveM F8 console errors. Remove sensitive data.
+      render: text
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots or other evidence
+      description: Attach redacted screenshots or recordings if available.
+  - type: textarea
+    id: test
+    attributes:
+      label: Acceptance test and workaround
+      description: Include the affected test, related issues, any temporary workaround and how to verify a fix.
+      placeholder: |
+        Test ID or workflow:
+        Workaround:
+        Related issues:
+        Verification criteria:
