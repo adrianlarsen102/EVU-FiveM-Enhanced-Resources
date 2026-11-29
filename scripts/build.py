@@ -27,9 +27,28 @@ def checkout(name, temp, old):
     sha = git('-C', target, 'rev-parse', 'HEAD')
     if old and sha != ref:
         raise ValueError('Commit mismatch: ' + name)
-    # No nested repositories or unresolved submodules.
-    if (target / '.gitmodules').exists():
-        raise ValueError('Review upstream submodules before packaging: ' + name)
+    # Check actual gitlinks, not stale declarations in .gitmodules.
+    # Only selected paths enter the distribution; never fetch unreviewed submodules.
+    selected = {
+        'cfx': ('resources/[managers]/mapmanager', 'resources/[managers]/spawnmanager'),
+        'core': ('[core]', '[SQL]/legacy.sql'),
+        'addons': ('[esx_addons]',),
+        'voice': ('',),
+    }[name]
+    entries = subprocess.check_output(
+        ['git', '-C', str(target), 'ls-tree', '-r', '-z', 'HEAD']
+    )
+    for entry in entries.split(b'\0'):
+        if not entry:
+            continue
+        meta, raw_path = entry.split(b'\t', 1)
+        if meta.split()[0] != b'160000':
+            continue
+        path = raw_path.decode('utf-8', errors='surrogateescape')
+        if any(not root or path == root or path.startswith(root + '/') or
+               root.startswith(path + '/') for root in selected):
+            raise ValueError('Review required upstream submodule: ' + name + '/' + path)
+        print('Ignoring submodule outside selected resources:', name + '/' + path)
     return target, {'url': url, 'commit': sha}
 
 def copy_tree(src, dst):

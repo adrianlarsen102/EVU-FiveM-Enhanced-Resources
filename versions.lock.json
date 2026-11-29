@@ -1,0 +1,22 @@
+{
+  "cfx": {
+    "url": "https://github.com/citizenfx/cfx-server-data.git",
+    "commit": "c6afa3909c763e3327ed76825e78453286c99f05"
+  },
+  "core": {
+    "url": "https://github.com/esx-framework/esx-core.git",
+    "commit": "03c3fc7cf41c91663d24b55b7989bc12e39ebc98"
+  },
+  "addons": {
+    "url": "https://github.com/esx-framework/ESX-Legacy-Addons.git",
+    "commit": "e998f3db89d9da26dc897904b68f6fb87c183286"
+  },
+  "voice": {
+    "url": "https://github.com/AvarianKnight/pma-voice.git",
+    "commit": "6c9d96ed7a02e30912f1a0ce92629bf9afbbca8c"
+  },
+  "oxmysql": {
+    "url": "https://github.com/overextended/oxmysql/releases/download/v2.14.3/oxmysql.zip",
+    "sha256": "f6db8f612a36a8a75fccde300e8c4135696b5bbca5770cd7f26458949e1f7872"
+  }
+}
