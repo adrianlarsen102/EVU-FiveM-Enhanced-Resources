@@ -115,6 +115,9 @@ def main():
         temp = Path(td); staged = temp/'output'; staged.mkdir()
         for p in ('scripts','config','resources','database'):
             copy_tree(ROOT/p, staged/p)
+        # Preserve issue templates without importing any workflow files.
+        (staged/'.github').mkdir()
+        copy_tree(ROOT/'.github'/'ISSUE_TEMPLATE', staged/'.github'/'ISSUE_TEMPLATE')
         for p in ('README.md','.gitignore','THIRD_PARTY.md','CHANGELOG.md'):
             shutil.copy2(ROOT/p, staged/p)
         lock = {}; repos = {}
