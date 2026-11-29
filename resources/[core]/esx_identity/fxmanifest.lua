@@ -37,3 +37,7 @@ files {
 ui_page 'web/dist/index.html'
 
 dependency 'es_extended'
+
+-- EVU: explicitly declare directly imported resources.
+dependency 'esx_lib'
+dependency 'oxmysql'

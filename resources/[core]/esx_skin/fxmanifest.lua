@@ -38,3 +38,7 @@ dependencies {
     'es_extended',
     'skinchanger',
 }
+
+-- EVU: explicitly declare directly imported resources.
+dependency 'esx_lib'
+dependency 'oxmysql'

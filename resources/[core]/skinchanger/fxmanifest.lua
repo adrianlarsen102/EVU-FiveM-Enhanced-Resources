@@ -15,3 +15,6 @@ client_scripts {
 	'config.lua',
 	'client/main.lua'
 }
+
+-- EVU: explicitly declare directly imported resources.
+dependency 'es_extended'

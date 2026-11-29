@@ -33,3 +33,7 @@ client_scripts {
 ui_page 'web/build/index.html'
 
 files { 'web/build/index.html', 'web/build/**/*.*' }
+
+-- EVU: explicitly declare directly imported resources.
+dependency 'esx_lib'
+dependency 'oxmysql'

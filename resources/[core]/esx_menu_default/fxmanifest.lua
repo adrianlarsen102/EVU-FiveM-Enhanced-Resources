@@ -17,3 +17,6 @@ ui_page 'web/build/index.html'
 files { 'web/build/index.html', 'web/build/**/*' }
 
 dependencies { 'es_extended' }
+
+-- EVU: explicitly declare directly imported resources.
+dependency 'esx_lib'

@@ -10,8 +10,8 @@ version '1.16.3'
 lua54 'yes'
 
 shared_script '@esx_lib/imports.lua'
-client_scripts { 'Progress.lua' }
 shared_script '@es_extended/imports.lua'
+client_scripts { 'Progress.lua' }
 ui_page 'nui/index.html'
 
 files {
@@ -19,3 +19,7 @@ files {
     'nui/js/*.js',
     'nui/css/*.css',
 }
+
+-- EVU: explicitly declare directly imported resources.
+dependency 'esx_lib'
+dependency 'es_extended'

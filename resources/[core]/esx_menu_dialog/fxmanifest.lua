@@ -31,3 +31,6 @@ files {
 }
 
 dependency 'es_extended'
+
+-- EVU: explicitly declare directly imported resources.
+dependency 'esx_lib'

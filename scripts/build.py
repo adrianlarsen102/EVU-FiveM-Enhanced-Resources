@@ -30,7 +30,7 @@ def checkout(name, temp, old):
     # Check actual gitlinks, not stale declarations in .gitmodules.
     # Only selected paths enter the distribution; never fetch unreviewed submodules.
     selected = {
-        'cfx': ('resources/[managers]/mapmanager', 'resources/[managers]/spawnmanager'),
+        'cfx': ('resources/[managers]/spawnmanager',),
         'core': ('[core]', '[SQL]/legacy.sql'),
         'addons': ('[esx_addons]',),
         'voice': ('',),
@@ -66,6 +66,41 @@ def unzip_safe(archive, out):
                 raise ValueError('Unsafe ZIP entry: ' + info.filename)
         z.extractall(out)
 
+def patch_core_manifests(core):
+    # Direct imports require explicit dependency declarations.
+    additions = {
+        'esx_identity': ('esx_lib','oxmysql'),
+        'esx_menu_default': ('esx_lib',),
+        'esx_menu_dialog': ('esx_lib',),
+        'esx_multicharacter': ('esx_lib','oxmysql'),
+        'esx_notify': ('es_extended',),
+        'esx_progressbar': ('esx_lib','es_extended'),
+        'esx_skin': ('esx_lib','oxmysql'),
+        'esx_textui': ('es_extended',),
+        'skinchanger': ('es_extended',),
+    }
+    for name, deps in additions.items():
+        path = core/name/'fxmanifest.lua'
+        source = path.read_text(encoding='utf-8')
+        if name == 'esx_progressbar':
+            before = "shared_script '@esx_lib/imports.lua'\nclient_scripts { 'Progress.lua' }\nshared_script '@es_extended/imports.lua'"
+            after = "shared_script '@esx_lib/imports.lua'\nshared_script '@es_extended/imports.lua'\nclient_scripts { 'Progress.lua' }"
+            if before in source:
+                source = source.replace(before, after, 1)
+            elif after not in source:
+                raise ValueError('Review changed upstream esx_progressbar manifest')
+        declared = set()
+        for match in re.finditer(r"(?m)^\s*dependencies\s*\{([^}]+)\}|^\s*dependency\s+['\"]([^'\"]+)['\"]", source):
+            if match.group(2):
+                declared.add(match.group(2))
+            else:
+                declared.update(re.findall(r"['\"]([^'\"]+)['\"]", match.group(1)))
+        missing = [dep for dep in deps if dep not in declared]
+        if missing:
+            source = source.rstrip() + "\n\n-- EVU: explicitly declare directly imported resources.\n"
+            source += "".join("dependency '"+dep+"'\n" for dep in missing)
+        path.write_text(source, encoding='utf-8')
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('output', type=Path, help='New directory; must not exist')
@@ -90,10 +125,14 @@ def main():
                 if p.is_file() and p.name.lower().startswith(('license','copying','notice','readme','copyright')):
                     shutil.copy2(p,notices/p.name)
         res = staged/'resources'
-        # Only the managers from Cfx data; use runtime system chat, not the archived chat.
-        for name in ('mapmanager','spawnmanager'):
-            copy_tree(repos['cfx']/'resources'/'[managers]'/name,res/'[cfx-default]'/name)
+        # ESX forbids mapmanager. Chat is supplied by the FXServer runtime.
+        copy_tree(repos['cfx']/'resources'/'[managers]'/'spawnmanager',res/'[cfx-default]'/'spawnmanager')
         copy_tree(repos['core']/'[core]',res/'[core]')
+        framework = res/'[framework]'
+        framework.mkdir()
+        for name in ('esx_lib','es_extended'):
+            (res/'[core]'/name).rename(framework/name)
+        patch_core_manifests(res/'[core]')
         copy_tree(repos['addons']/'[esx_addons]',res/'[esx_addons]')
         copy_tree(repos['voice'],res/'[standalone]'/'pma-voice')
         shutil.copy2(repos['core']/'[SQL]'/'legacy.sql',staged/'database'/'legacy.sql')
@@ -105,8 +144,11 @@ def main():
             raise ValueError('oxmysql archive differs from lock')
         lock['oxmysql']={'url':OX_URL,'sha256':digest}
         unzip_safe(archive,temp/'ox')
-        copy_tree(temp/'ox'/'oxmysql',res/'[standalone]'/'oxmysql')
-        for group,name in [('[core]','es_extended'),('[standalone]','oxmysql'),('[standalone]','pma-voice'),('[evu]','evu_access')]:
+        copy_tree(temp/'ox'/'oxmysql',res/'[database]'/'oxmysql')
+        for rel in ('imports/cache/client.lua','resource/cache/client.lua'):
+            if not (framework/'esx_lib'/rel).is_file():
+                raise ValueError('Missing ESX cache module: '+rel)
+        for group,name in [('[framework]','es_extended'),('[framework]','esx_lib'),('[database]','oxmysql'),('[standalone]','pma-voice'),('[evu]','evu_access')]:
             folder=res/group/name
             if not any((folder/m).is_file() for m in ('fxmanifest.lua','__resource.lua')):
                 raise ValueError('Missing manifest: '+str(folder))

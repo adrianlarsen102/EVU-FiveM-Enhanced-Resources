@@ -18,3 +18,6 @@ files {
     'nui/js/*.js',
     'nui/css/*.css'
 }
+
+-- EVU: explicitly declare directly imported resources.
+dependency 'es_extended'
