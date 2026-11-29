@@ -1,0 +1,19 @@
+# Server-specific or sensitive content; keep it outside this repo in the first place.
+server.cfg
+private.cfg
+*.local.cfg
+secrets/
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+*.log
+*.sql.gz
+*.dump
+backups/
+cache/
+txData/
+txdata/
+__pycache__/

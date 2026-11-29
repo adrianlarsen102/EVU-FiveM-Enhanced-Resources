@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Build a NEW standalone AMP resource tree. No server or GitHub writes."""
+import argparse, hashlib, json, re, shutil, subprocess, tempfile, urllib.request, zipfile
+from pathlib import Path, PurePosixPath
+ROOT = Path(__file__).resolve().parents[1]
+SOURCES = {
+    'cfx': ('https://github.com/citizenfx/cfx-server-data.git', 'master'),
+    'core': ('https://github.com/esx-framework/esx-core.git', 'main'),
+    'addons': ('https://github.com/esx-framework/ESX-Legacy-Addons.git', 'main'),
+    'voice': ('https://github.com/AvarianKnight/pma-voice.git', 'main'),
+}
+OX_URL = 'https://github.com/overextended/oxmysql/releases/download/v2.14.3/oxmysql.zip'
+
+def git(*args):
+    return subprocess.check_output(['git', *map(str,args)], text=True).strip()
+
+def checkout(name, temp, old):
+    url, branch = SOURCES[name]
+    target = temp / name
+    target.mkdir()
+    git('-C', target, 'init', '-q')
+    ref = old[name]['commit'] if old else 'refs/heads/' + branch
+    if old and (old[name]['url'] != url or not re.fullmatch(r'[0-9a-f]{40}', ref)):
+        raise ValueError('Invalid lock for ' + name)
+    git('-C', target, 'fetch', '--depth=1', url, ref)
+    git('-C', target, 'checkout', '--detach', 'FETCH_HEAD')
+    sha = git('-C', target, 'rev-parse', 'HEAD')
+    if old and sha != ref:
+        raise ValueError('Commit mismatch: ' + name)
+    # No nested repositories or unresolved submodules.
+    if (target / '.gitmodules').exists():
+        raise ValueError('Review upstream submodules before packaging: ' + name)
+    return target, {'url': url, 'commit': sha}
+
+def copy_tree(src, dst):
+    if not src.is_dir():
+        raise ValueError('Missing source directory: ' + str(src))
+    if any(p.is_symlink() for p in src.rglob('*') if '.git' not in p.parts):
+        raise ValueError('Review upstream symlinks: ' + str(src))
+    shutil.copytree(src, dst, ignore=shutil.ignore_patterns('.git', '.github'))
+
+def unzip_safe(archive, out):
+    with zipfile.ZipFile(archive) as z:
+        for info in z.infolist():
+            p = PurePosixPath(info.filename)
+            if p.is_absolute() or '..' in p.parts or '\\' in info.filename or ':' in info.filename or (info.external_attr >> 16) & 0o170000 == 0o120000:
+                raise ValueError('Unsafe ZIP entry: ' + info.filename)
+        z.extractall(out)
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('output', type=Path, help='New directory; must not exist')
+    ap.add_argument('--lock', type=Path, help='Reuse a previously generated versions.lock.json')
+    a = ap.parse_args()
+    out = a.output.resolve()
+    if out.exists() or out == ROOT or ROOT in out.parents:
+        ap.error('Use a new directory outside the starter directory')
+    out.parent.mkdir(parents=True, exist_ok=True)
+    old = json.loads(a.lock.read_text()) if a.lock else None
+    with tempfile.TemporaryDirectory(prefix='evu-build-', dir=out.parent) as td:
+        temp = Path(td); staged = temp/'output'; staged.mkdir()
+        for p in ('scripts','config','resources','database'):
+            copy_tree(ROOT/p, staged/p)
+        for p in ('README.md','.gitignore','THIRD_PARTY.md','CHANGELOG.md'):
+            shutil.copy2(ROOT/p, staged/p)
+        lock = {}; repos = {}
+        for name in SOURCES:
+            repos[name], lock[name] = checkout(name,temp,old)
+            notices = staged/'third-party'/name; notices.mkdir(parents=True)
+            for p in repos[name].iterdir():
+                if p.is_file() and p.name.lower().startswith(('license','copying','notice','readme','copyright')):
+                    shutil.copy2(p,notices/p.name)
+        res = staged/'resources'
+        # Only the managers from Cfx data; use runtime system chat, not the archived chat.
+        for name in ('mapmanager','spawnmanager'):
+            copy_tree(repos['cfx']/'resources'/'[managers]'/name,res/'[cfx-default]'/name)
+        copy_tree(repos['core']/'[core]',res/'[core]')
+        copy_tree(repos['addons']/'[esx_addons]',res/'[esx_addons]')
+        copy_tree(repos['voice'],res/'[standalone]'/'pma-voice')
+        shutil.copy2(repos['core']/'[SQL]'/'legacy.sql',staged/'database'/'legacy.sql')
+        archive=temp/'oxmysql.zip'
+        with urllib.request.urlopen(OX_URL,timeout=120) as response, archive.open('wb') as f:
+            shutil.copyfileobj(response,f)
+        digest=hashlib.sha256(archive.read_bytes()).hexdigest()
+        if old and (old['oxmysql']['url'] != OX_URL or old['oxmysql']['sha256'] != digest):
+            raise ValueError('oxmysql archive differs from lock')
+        lock['oxmysql']={'url':OX_URL,'sha256':digest}
+        unzip_safe(archive,temp/'ox')
+        copy_tree(temp/'ox'/'oxmysql',res/'[standalone]'/'oxmysql')
+        for group,name in [('[core]','es_extended'),('[standalone]','oxmysql'),('[standalone]','pma-voice'),('[evu]','evu_access')]:
+            folder=res/group/name
+            if not any((folder/m).is_file() for m in ('fxmanifest.lua','__resource.lua')):
+                raise ValueError('Missing manifest: '+str(folder))
+        (staged/'versions.lock.json').write_text(json.dumps(lock,indent=2)+'\n')
+        # No overwrite of existing output or active server directories.
+        if out.exists(): raise FileExistsError(out)
+        staged.rename(out)
+    print('Built:',out,'\nReview source licenses and configuration before publication. Runtime compatibility is untested.')
+
+if __name__=='__main__': main()
