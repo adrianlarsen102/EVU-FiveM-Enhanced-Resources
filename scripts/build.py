@@ -101,6 +101,42 @@ def patch_core_manifests(core):
             source += "".join("dependency '"+dep+"'\n" for dep in missing)
         path.write_text(source, encoding='utf-8')
 
+def patch_lua55(res):
+    # EVU-BUG-002: Lua 5.5 generic for-loop variables are read-only.
+    # Exact replacements; fail closed if an upstream change requires review.
+    patches = [
+    [
+        "[framework]/esx_lib/imports/table/shared.lua",
+        "        for k,v in pairs(tbl) do\n           if type(k) ~= 'number' then k = '\"'..k..'\"' end\n           s = s .. '['..k..'] = ' .. xLib.table.dump(v) .. ','",
+        "        for rawKey,v in pairs(tbl) do\n           local k = rawKey\n           if type(k) ~= 'number' then k = '\"'..k..'\"' end\n           s = s .. '['..k..'] = ' .. xLib.table.dump(v) .. ','"
+    ],
+    [
+        "[framework]/es_extended/shared/modules/debug.lua",
+        "        for k, v in pairs(table) do\n            if type(k) ~= \"number\" then\n                k = '\"' .. k .. '\"'\n            end\n            for _ = 1, nb, 1 do\n                s = s .. \"    \"\n            end\n            s = s .. \"[\" .. k .. \"] = \" .. ESX.DumpTable(v, nb + 1) .. \",\\n\"",
+        "        for rawKey, v in pairs(table) do\n            local k = rawKey\n            if type(k) ~= \"number\" then\n                k = '\"' .. k .. '\"'\n            end\n            for _ = 1, nb, 1 do\n                s = s .. \"    \"\n            end\n            s = s .. \"[\" .. k .. \"] = \" .. ESX.DumpTable(v, nb + 1) .. \",\\n\""
+    ],
+    [
+        "[framework]/es_extended/server/modules/vehicle/types.lua",
+        "    for model, vehicleType in pairs(decoded.types) do\n        model = tonumber(model)",
+        "    for rawModel, vehicleType in pairs(decoded.types) do\n        local model = tonumber(rawModel)"
+    ],
+    [
+        "[esx_addons]/esx_joblisting/server/main.lua",
+        "        for key, value in pairs(data.stats) do\n            if count >= 64 then\n                break\n            end\n\n            if type(key) ~= 'string' then\n                key = tostring(key)\n            end",
+        "        for rawKey, value in pairs(data.stats) do\n            if count >= 64 then\n                break\n            end\n\n            local key = rawKey\n            if type(key) ~= 'string' then\n                key = tostring(key)\n            end"
+    ]
+]
+    for rel, before, after in patches:
+        path = res / rel
+        source = path.read_text(encoding='utf-8')
+        if source.count(before) == 1 and after not in source:
+            path.write_text(source.replace(before, after, 1), encoding='utf-8')
+        elif source.count(before) == 0 and source.count(after) == 1:
+            continue
+        else:
+            raise ValueError('Review Lua 5.5 patch for ' + rel)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('output', type=Path, help='New directory; must not exist')
@@ -137,6 +173,7 @@ def main():
             (res/'[core]'/name).rename(framework/name)
         patch_core_manifests(res/'[core]')
         copy_tree(repos['addons']/'[esx_addons]',res/'[esx_addons]')
+        patch_lua55(res)
         copy_tree(repos['voice'],res/'[standalone]'/'pma-voice')
         shutil.copy2(repos['core']/'[SQL]'/'legacy.sql',staged/'database'/'legacy.sql')
         archive=temp/'oxmysql.zip'
