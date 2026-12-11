@@ -202,11 +202,12 @@ exports('UpdateJobProgress', function(playerId, name, data)
     if type(data.stats) == 'table' then
         local count = 0
 
-        for key, value in pairs(data.stats) do
+        for rawKey, value in pairs(data.stats) do
             if count >= 64 then
                 break
             end
 
+            local key = rawKey
             if type(key) ~= 'string' then
                 key = tostring(key)
             end

@@ -16,7 +16,8 @@ function ESX.DumpTable(table, nb)
         end
 
         s = "{\n"
-        for k, v in pairs(table) do
+        for rawKey, v in pairs(table) do
+            local k = rawKey
             if type(k) ~= "number" then
                 k = '"' .. k .. '"'
             end

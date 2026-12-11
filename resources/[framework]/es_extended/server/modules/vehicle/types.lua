@@ -168,8 +168,8 @@ local function restoreVehicleTypes()
         return DeleteResourceKvp(KVP_KEY)
     end
 
-    for model, vehicleType in pairs(decoded.types) do
-        model = tonumber(model)
+    for rawModel, vehicleType in pairs(decoded.types) do
+        local model = tonumber(rawModel)
 
         if model and validTypes[vehicleType] then
             Core.vehicleTypesByModel[model] = vehicleType

@@ -112,7 +112,8 @@ end
 function xLib.table.dump(tbl)
     if xLib.verify(tbl, 'table') then
         local s = '{ '
-        for k,v in pairs(tbl) do
+        for rawKey,v in pairs(tbl) do
+           local k = rawKey
            if type(k) ~= 'number' then k = '"'..k..'"' end
            s = s .. '['..k..'] = ' .. xLib.table.dump(v) .. ','
         end
